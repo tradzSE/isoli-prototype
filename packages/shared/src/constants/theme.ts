@@ -1,0 +1,33 @@
+export const ISOLI_THEME = {
+  colors: {
+    primary: '#0F6B3E',
+    primaryDark: '#0A4D2C',
+    primaryLight: '#E6F4EC',
+    accent: '#D97706',
+    accentLight: '#FEF3C7',
+    background: '#F8FAFC',
+    surface: '#FFFFFF',
+    surfaceMuted: '#F1F5F9',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    textMuted: '#64748B',
+    border: '#E2E8F0',
+    success: '#15803D',
+    warning: '#B45309',
+    danger: '#B91C1C',
+    dangerLight: '#FEE2E2',
+  },
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  radius: {
+    sm: 6,
+    md: 10,
+    lg: 14,
+    full: 9999,
+  },
+} as const;

@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  GENERAL_USER
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  RESTRICTED
+  SUSPENDED
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ReportType {
+  LOST
+  FOUND
+}
+
+enum ReportStatus {
+  ACTIVE
+  CLAIMED
+  RECOVERED
+  CLOSED
+  REMOVED
+}
+
+enum ClaimStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  COMPLETED
+}
+
+enum HandoverStatus {
+  INITIATED
+  CODE_VERIFIED
+  COMPLETED
+  DISPUTED
+  CANCELLED
+}
+
+enum NotificationType {
+  CLAIM_SUBMITTED
+  CLAIM_ACCEPTED
+  CLAIM_REJECTED
+  NEW_MESSAGE
+  HANDOVER_INITIATED
+  HANDOVER_CONFIRM_REQUIRED
+  ITEM_RECOVERED
+  REPORT_STATUS_CHANGED
+  ACCOUNT_NOTICE
+}
+
+enum ModerationTargetType {
+  REPORT
+  USER
+}
+
+enum ModerationReason {
+  INAPPROPRIATE_LISTING
+  MISLEADING_REPORT
+  SUSPICIOUS_ACCOUNT
+  HARASSMENT_MISUSE
+}
+
+enum ModerationStatus {
+  PENDING
+  REVIEWED
+  ACTION_TAKEN
+  DISMISSED
+}
+
+model User {
+  id              String         @id @default(cuid())
+  email           String         @unique @db.VarChar(255)
+  passwordHash    String         @db.VarChar(255)
+  displayName     String         @db.VarChar(80)
+  profilePhotoUrl String?        @db.VarChar(500)
+  role            UserRole       @default(GENERAL_USER)
+  status          UserStatus     @default(PENDING_VERIFICATION)
+  emailVerifiedAt DateTime?
+  emailNotificationsEnabled Boolean @default(true)
+  pushNotificationsEnabled  Boolean @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  otpTokens       OtpToken[]
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]     @relation("AuditActor")
+  reports         Report[]       @relation("ReportAuthor")
+  claims          Claim[]        @relation("Claimant")
+  messages        Message[]      @relation("MessageSender")
+  notifications   Notification[]
+  pushTokens      PushToken[]
+  filedModeration ModerationReport[] @relation("ModerationReporter")
+  againstModeration ModerationReport[] @relation("ModerationTargetUser")
+  itemTags        ItemTag[]
+
+  @@index([role])
+  @@index([status])
+}
+
+model OtpToken {
+  id        String     @id @default(cuid())
+  userId    String
+  purpose   OtpPurpose
+  codeHash  String     @db.VarChar(255)
+  expiresAt DateTime
+  attempts  Int        @default(0)
+  usedAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.VarChar(255)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique @db.VarChar(80)
+  slug        String   @unique @db.VarChar(80)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reports     Report[]
+}
+
+model Report {
+  id                String       @id @default(cuid())
+  authorId          String
+  categoryId        String
+  type              ReportType
+  status            ReportStatus @default(ACTIVE)
+  itemName          String       @db.VarChar(120)
+  description       String       @db.Text
+  incidentDate      DateTime
+  locationName      String       @db.VarChar(160)
+  latitude          Float
+  longitude         Float
+  hideExactLocation Boolean      @default(false)
+  photoUrl          String?      @db.VarChar(500)
+  photoStorageKey   String?      @db.VarChar(255)
+  isDeleted         Boolean      @default(false)
+  deletedAt         DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  author            User         @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  category          Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  claims            Claim[]
+
+  @@index([type, status, isDeleted])
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([incidentDate])
+  @@index([createdAt])
+}
+
+model Claim {
+  id               String      @id @default(cuid())
+  reportId         String
+  claimantId       String
+  status           ClaimStatus @default(PENDING)
+  proofDescription String      @db.Text
+  responderNote         String?     @db.VarChar(500)
+  respondedAt           DateTime?
+  claimantChatDeletedAt DateTime?
+  ownerChatDeletedAt    DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  report           Report      @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  claimant         User        @relation("Claimant", fields: [claimantId], references: [id], onDelete: Restrict)
+  messages         Message[]
+  handover         Handover?
+
+  @@index([reportId, status])
+  @@index([claimantId])
+}
+
+model Message {
+  id        String    @id @default(cuid())
+  claimId   String
+  senderId  String
+  content   String    @db.Text
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  claim     Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  sender    User      @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, createdAt])
+  @@index([senderId])
+}
+
+model ItemTag {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique @db.VarChar(64)
+  itemName     String   @db.VarChar(120)
+  categoryName String?  @db.VarChar(80)
+  note         String?  @db.VarChar(300)
+  contactInfo  String?  @db.VarChar(120)
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model HandoverLocation {
+  id          String     @id @default(cuid())
+  name        String     @unique @db.VarChar(120)
+  description String?    @db.VarChar(255)
+  imageUrl    String?    @db.VarChar(500)
+  latitude    Float?
+  longitude   Float?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  handovers   Handover[]
+}
+
+model Handover {
+  id                   String         @id @default(cuid())
+  claimId              String         @unique
+  status               HandoverStatus @default(INITIATED)
+  handoverLocationId   String?
+  customLocationName   String?        @db.VarChar(160)
+  scheduledAt          DateTime?
+  notes                String?        @db.VarChar(500)
+  verificationCodeHash String         @db.VarChar(255)
+  codeExpiresAt        DateTime
+  verifyAttempts       Int            @default(0)
+  codeVerifiedAt       DateTime?
+  codeInvalidatedAt    DateTime?
+  ownerConfirmedAt     DateTime?
+  claimantConfirmedAt  DateTime?
+  disputedById         String?
+  disputeReason        String?        @db.Text
+  resolvedById         String?
+  resolutionNote       String?        @db.Text
+  resolvedAt           DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  claim                Claim          @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  handoverLocation     HandoverLocation? @relation(fields: [handoverLocationId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([codeExpiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   @db.VarChar(100)
+  targetType String?  @db.VarChar(60)
+  targetId   String?  @db.VarChar(100)
+  metadata   Json?
+  ipAddress  String?  @db.VarChar(45)
+  createdAt  DateTime @default(now())
+
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  userId        String
+  type          NotificationType
+  title         String           @db.VarChar(160)
+  body          String           @db.VarChar(500)
+  referenceType String?          @db.VarChar(40)
+  referenceId   String?          @db.VarChar(100)
+  readAt        DateTime?
+  createdAt     DateTime         @default(now())
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique @db.VarChar(255)
+  platform  String   @db.VarChar(20)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ModerationReport {
+  id             String               @id @default(cuid())
+  reporterId     String
+  targetType     ModerationTargetType
+  targetReportId String?
+  targetUserId   String?
+  reason         ModerationReason
+  explanation    String?              @db.Text
+  status         ModerationStatus     @default(PENDING)
+  reviewedById   String?
+  reviewNote     String?              @db.Text
+  reviewedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  reporter       User                 @relation("ModerationReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetUser     User?                @relation("ModerationTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType])
+}

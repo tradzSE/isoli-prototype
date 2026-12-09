@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "ISOLI",
+    "slug": "isoli",
+    "version": "0.1.0",
+    "scheme": "isoli",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "edu.clsu.isoli",
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0F6B3E"
+      }
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "edu.clsu.isoli",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "ISOLI uses your location to help you mark where an item was lost or found and discover nearby reports."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ISOLI uses your location to help you mark where an item was lost or found."
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      "expo-audio",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ISOLI uses your camera to scan QR tags on found items."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "ISOLI saves your QR tag images to your photo library."
+        }
+      ]
+    ]
+  }
+}
