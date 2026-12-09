@@ -1,8 +1,8 @@
 [build]
-buildCommand = "npm run build:shared && npm run build:server && npm run prisma:generate --workspace=server"
+buildCommand = "npm run build:shared && npm run prisma:generate --workspace=server && npm run build:server"
 
 [deploy]
-startCommand = "npm run prisma:push --workspace=server && npm run start --workspace=server"
+startCommand = "npx prisma db push --schema=server/prisma/schema.prisma --skip-generate && npm run start --workspace=server"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 100
 restartPolicyType = "ON_FAILURE"
